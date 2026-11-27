@@ -1,61 +1,129 @@
-# CodeIgniter 4 Framework
+# TokoKita REST API (Backend untuk Flutter)
 
-## What is CodeIgniter?
+Proyek ini adalah **backend REST API** untuk aplikasi mobile **TokoKita (Flutter)** yang dibangun menggunakan **CodeIgniter 4** dan **MySQL**. Backend ini menyediakan layanan autentikasi pengguna (registrasi & login dengan token) serta manajemen data produk (CRUD).
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](https://codeigniter.com).
+## Teknologi & Lingkungan
 
-This repository holds the distributable version of the framework.
-It has been built from the
-[development repository](https://github.com/codeigniter4/CodeIgniter4).
+- **Framework:** CodeIgniter 4.7.6
+- **Bahasa:** PHP 8.4.16
+- **Database:** MySQL (`toko_api`, port `3306`)
+- **Local Stack:** Laragon (Windows)
+- **Client Target:** Aplikasi Mobile Flutter (Android Device / Emulator) & Postman
 
-More information about the plans for version 4 can be found in [CodeIgniter 4](https://forum.codeigniter.com/forumdisplay.php?fid=28) on the forums.
+## Struktur File Utama
 
-You can read the [user guide](https://codeigniter.com/user_guide/)
-corresponding to the latest version of the framework.
+```text
+app/
+├── Config/
+│   └── Routes.php                  # Definisi seluruh endpoint API
+├── Controllers/
+│   ├── RestfulController.php       # Base controller untuk format response JSON
+│   ├── RegistrasiController.php    # Endpoint registrasi member
+│   ├── LoginController.php         # Endpoint login & pembuatan token
+│   └── ProdukController.php        # Endpoint CRUD produk
+└── Models/
+    ├── MRegistrasi.php             # Model tabel member (registrasi)
+    ├── MMember.php                 # Model tabel member (pembacaan data)
+    ├── MLogin.php                  # Model tabel member_token
+    └── MProduk.php                 # Model tabel produk
+```
 
-## Important Change with index.php
+## Database
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+Konfigurasi koneksi database diatur melalui file `.env` (database `toko_api` pada `127.0.0.1:3306`). Tabel yang digunakan:
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+- `member` (`id`, `nama`, `email`, `password`)
+- `member_token` (`id`, `member_id`, `auth_key`)
+- `produk` (`id`, `kode_produk`, `nama_produk`, `harga`)
 
-**Please** read the user guide for a better explanation of how CI4 works!
+Untuk mengecek koneksi database dari CLI:
 
-## Repository Management
+```powershell
+php spark db:table member
+```
 
-We use GitHub issues, in our main repository, to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-FEATURE REQUESTS.
+## Menjalankan Server Backend
 
-This repository is a "distribution" one, built by our release preparation script.
-Problems with it can be raised on our forum, or as issues in the main repository.
+Jalankan perintah berikut dari root folder proyek (`C:\laragon\www\toko-api`):
 
-## Contributing
+```powershell
+php spark serve
+```
 
-We welcome contributions from the community.
+Secara default server berjalan di `http://localhost:8080`.
 
-Please read the [*Contributing to CodeIgniter*](https://github.com/codeigniter4/CodeIgniter4/blob/develop/CONTRIBUTING.md) section in the development repository.
+### Menghubungkan ke Aplikasi Flutter
 
-## Server Requirements
+1. **Android Emulator:**
+   Gunakan base URL `http://10.0.2.2:8080` pada konfigurasi HTTP client Flutter.
 
-PHP version 8.2 or higher is required, with the following extensions installed:
+2. **HP Android Fisik (via USB & `adb reverse`):**
+   - Jika port `8080` di PC dipakai aplikasi lain, jalankan server pada port kosong (misalnya `8082`):
+     ```powershell
+     php spark serve --host 127.0.0.1 --port 8082
+     ```
+   - Jalankan `adb reverse` agar `localhost:8080` di HP diteruskan ke server backend di PC:
+     ```powershell
+     adb reverse tcp:8080 tcp:8082
+     ```
+   - Gunakan base URL `http://localhost:8080` di aplikasi Flutter.
 
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
+## Daftar Endpoint API
 
-> [!WARNING]
-> - The end of life date for PHP 7.4 was November 28, 2022.
-> - The end of life date for PHP 8.0 was November 26, 2023.
-> - The end of life date for PHP 8.1 was December 31, 2025.
-> - If you are still using below PHP 8.2, you should upgrade immediately.
-> - The end of life date for PHP 8.2 will be December 31, 2026.
+Semua request dengan body menggunakan header `Content-Type: application/json` (raw JSON).
 
-Additionally, make sure that the following extensions are enabled in your PHP:
+| Fitur | Method | Endpoint | Keterangan |
+| :--- | :--- | :--- | :--- |
+| Registrasi | `POST` | `/registrasi` | Mendaftarkan member baru |
+| Login | `POST` | `/login` | Verifikasi akun & menghasilkan token |
+| List Produk | `GET` | `/produk` | Mengambil seluruh data produk |
+| Detail Produk | `GET` | `/produk/{id}` | Mengambil detail produk berdasarkan ID |
+| Tambah Produk | `POST` | `/produk` | Menambahkan produk baru |
+| Ubah Produk | `PUT` | `/produk/{id}` | Memperbarui data produk |
+| Hapus Produk | `DELETE` | `/produk/{id}` | Menghapus produk |
 
-- json (enabled by default - don't turn it off)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
+### Format Response Standar
+
+Seluruh endpoint mengembalikan JSON dengan format seragam:
+
+```json
+{
+  "code": 200,
+  "status": true,
+  "data": {}
+}
+```
+
+### Contoh Request Body
+
+- **Registrasi (`POST /registrasi`)**
+  ```json
+  {
+    "nama": "Pengguna Uji",
+    "email": "uji@example.com",
+    "password": "rahasia123"
+  }
+  ```
+
+- **Login (`POST /login`)**
+  ```json
+  {
+    "email": "uji@example.com",
+    "password": "rahasia123"
+  }
+  ```
+
+- **Tambah / Ubah Produk (`POST /produk`, `PUT /produk/{id}`)**
+  ```json
+  {
+    "kode_produk": "BRG001",
+    "nama_produk": "Keyboard Mechanical",
+    "harga": 350000
+  }
+  ```
+
+## Catatan Keamanan
+
+- Password pengguna disimpan menggunakan `password_hash()` dan diverifikasi dengan `password_verify()`.
+- Response API tidak pernah mengembalikan password atau hash password.
+- Token login disimpan di tabel `member_token`, namun endpoint `/produk` saat ini belum dilindungi oleh filter/middleware autentikasi token.
